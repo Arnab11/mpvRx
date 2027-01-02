@@ -3427,6 +3427,15 @@
   <string name="sync_overwrite_get_message">この端末上で競合している設定や項目は %1$s のものに置き換えられます。何も削除されません。</string>
   <string name="sync_overwrite_confirm">続行</string>
   <string name="sync_overwrite_cancel">キャンセル</string>
+  <string name="sync_first_title">%1$s との初回同期</string>
+  <string name="sync_first_message">初回同期でホストとして扱うデバイスを選択してください。これ以降は「統合」で双方向に同期されます。</string>
+  <string name="sync_first_pull">%1$s の設定を使用</string>
+  <string name="sync_first_pull_summary">このデバイスの有効な設定と競合を %1$s の内容で置き換えます。</string>
+  <string name="sync_first_push">このデバイスの設定を使用</string>
+  <string name="sync_first_push_summary">%1$s の有効な設定と競合をこのデバイスの内容で置き換えます。</string>
+  <string name="sync_first_merge">両方を統合</string>
+  <string name="sync_first_merge_summary">両方のデバイスを組み合わせます。新しい変更が優先されます。</string>
+  <string name="sync_first_later">あとで</string>
   <string name="sync_section_what">同期する項目</string>
   <string name="sync_what_settings">アプリ設定</string>
   <string name="sync_what_settings_summary">外観、プレーヤーなどの設定を同期します。フォルダーやファイルの場所は各端末に保持されます。</string>

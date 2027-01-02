@@ -141,4 +141,13 @@ interface RecentlyPlayedDao {
 
   @Query("SELECT * FROM RecentlyPlayedEntity WHERE fileName = :fileName ORDER BY timestamp DESC, id DESC LIMIT 1")
   suspend fun getNewestByFileName(fileName: String): RecentlyPlayedEntity?
+
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE fileName = :fileName ORDER BY timestamp DESC, id DESC")
+  suspend fun getAllByFileName(fileName: String): List<RecentlyPlayedEntity>
+
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE timestamp >= :since ORDER BY timestamp DESC, id DESC")
+  suspend fun getModifiedSince(since: Long): List<RecentlyPlayedEntity>
+
+  @Query("SELECT * FROM RecentlyPlayedEntity ORDER BY timestamp DESC, id DESC")
+  suspend fun getAllForSync(): List<RecentlyPlayedEntity>
 }

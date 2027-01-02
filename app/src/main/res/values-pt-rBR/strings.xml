@@ -3443,6 +3443,15 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="sync_overwrite_get_message">As configurações e os itens conflitantes deste dispositivo são substituídos pelos de %1$s. Nada é excluído.</string>
   <string name="sync_overwrite_confirm">Continuar</string>
   <string name="sync_overwrite_cancel">Cancelar</string>
+  <string name="sync_first_title">Primeira sincronização com %1$s</string>
+  <string name="sync_first_message">Escolha qual dispositivo deve atuar como host nesta primeira sincronização. Depois disso, a sincronização funciona nos dois sentidos com Mesclar.</string>
+  <string name="sync_first_pull">Usar a configuração de %1$s</string>
+  <string name="sync_first_pull_summary">Substituir as configurações ativadas e conflitos neste dispositivo pelos de %1$s.</string>
+  <string name="sync_first_push">Usar a configuração deste dispositivo</string>
+  <string name="sync_first_push_summary">Substituir as configurações ativadas e conflitos em %1$s pelos deste dispositivo.</string>
+  <string name="sync_first_merge">Mesclar ambos</string>
+  <string name="sync_first_merge_summary">Combinar ambos os dispositivos; as alterações mais recentes prevalecem.</string>
+  <string name="sync_first_later">Agora não</string>
   <string name="sync_section_what">O que sincronizar</string>
   <string name="sync_what_settings">Configurações do aplicativo</string>
   <string name="sync_what_settings_summary">Aparência, reprodutor e outras preferências. As pastas e os locais dos arquivos permanecem em cada dispositivo.</string>

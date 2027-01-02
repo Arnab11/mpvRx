@@ -1121,6 +1121,31 @@ val MIGRATION_34_35 =
     }
   }
 
+/**
+ * Improved local-network media history sync:
+ * - PlaybackStateEntity gains `updatedAt` so resume conflicts compare dedicated modification
+ *   times instead of borrowing history timestamps or assuming the further position wins.
+ * - `sync_tombstones` records user deletions so they propagate across paired devices.
+ */
+val MIGRATION_35_36 =
+  object : Migration(35, 36) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE `PlaybackStateEntity` ADD COLUMN `updatedAt` INTEGER NOT NULL DEFAULT 0")
+      db.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS `sync_tombstones` (
+          `entityType` TEXT NOT NULL,
+          `entityKey` TEXT NOT NULL,
+          `deletedAt` INTEGER NOT NULL,
+          `fileName` TEXT NOT NULL,
+          `parentFolder` TEXT NOT NULL,
+          PRIMARY KEY(`entityType`, `entityKey`)
+        )
+        """.trimIndent(),
+      )
+    }
+  }
+
 val MIGRATION_24_25 =
   object : Migration(24, 25) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -1196,13 +1221,20 @@ val DatabaseModule =
           MIGRATION_32_34,
           MIGRATION_33_34,
           MIGRATION_34_35,
+          MIGRATION_35_36,
         ).build()
     }
+
+    single { get<MpvRxDatabase>().syncTombstoneDao() }
 
     singleOf(::PlaybackStateRepositoryImpl).bind(PlaybackStateRepository::class)
 
     single<RecentlyPlayedRepository> {
-      RecentlyPlayedRepositoryImpl(get<MpvRxDatabase>().recentlyPlayedDao())
+      RecentlyPlayedRepositoryImpl(
+        recentlyPlayedDao = get<MpvRxDatabase>().recentlyPlayedDao(),
+        syncTombstoneDao = get<MpvRxDatabase>().syncTombstoneDao(),
+        networkConnectionDao = get<MpvRxDatabase>().networkConnectionDao(),
+      )
     }
 
     single { ThumbnailRepository(androidContext()) }

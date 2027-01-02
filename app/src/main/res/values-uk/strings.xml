@@ -3412,6 +3412,15 @@
   <string name="sync_overwrite_get_message">Конфліктні налаштування й елементи на цьому пристрої замінюються даними з %1$s. Нічого не видаляється.</string>
   <string name="sync_overwrite_confirm">Продовжити</string>
   <string name="sync_overwrite_cancel">Скасувати</string>
+  <string name="sync_first_title">Перша синхронізація з %1$s</string>
+  <string name="sync_first_message">Виберіть, який пристрій буде основним під час першої синхронізації. Після цього синхронізація працюватиме в обидва боки через об\'єднання.</string>
+  <string name="sync_first_pull">Використовувати налаштування %1$s</string>
+  <string name="sync_first_pull_summary">Замінити увімкнені налаштування та конфлікти на цьому пристрої даними з %1$s.</string>
+  <string name="sync_first_push">Використовувати налаштування цього пристрою</string>
+  <string name="sync_first_push_summary">Замінити увімкнені налаштування та конфлікти на %1$s даними з цього пристрою.</string>
+  <string name="sync_first_merge">Об\'єднати обидва</string>
+  <string name="sync_first_merge_summary">Об\'єднати дані обох пристроїв; новіші зміни перемагають.</string>
+  <string name="sync_first_later">Не зараз</string>
   <string name="sync_section_what">Що синхронізувати</string>
   <string name="sync_what_settings">Налаштування програми</string>
   <string name="sync_what_settings_summary">Вигляд, плеєр та інші параметри. Папки й розташування файлів залишаються на кожному пристрої.</string>

@@ -3362,6 +3362,15 @@
   <string name="sync_overwrite_get_message">इस डिवाइस पर विरोध वाली सेटिंग और आइटम %1$s के डेटा से बदल दिए जाएँगे। कुछ भी नहीं हटेगा।</string>
   <string name="sync_overwrite_confirm">जारी रखें</string>
   <string name="sync_overwrite_cancel">रद्द करें</string>
+  <string name="sync_first_title">%1$s के साथ पहली बार सिंक</string>
+  <string name="sync_first_message">चुनें कि इस पहले सिंक के लिए कौन सा डिवाइस होस्ट होना चाहिए। इसके बाद, मर्ज के साथ सिंकिंग दोनों तरफ से काम करेगी।</string>
+  <string name="sync_first_pull">%1$s का सेटअप उपयोग करें</string>
+  <string name="sync_first_pull_summary">इस डिवाइस पर चालू सेटिंग्स और टकरावों को %1$s की सेटिंग्स से बदलें।</string>
+  <string name="sync_first_push">इस डिवाइस का सेटअप उपयोग करें</string>
+  <string name="sync_first_push_summary">%1$s पर चालू सेटिंग्स और टकरावों को इस डिवाइस की सेटिंग्स से बदलें।</string>
+  <string name="sync_first_merge">दोनों को मर्ज करें</string>
+  <string name="sync_first_merge_summary">दोनों डिवाइस मिलाएं; नए बदलाव लागू होंगे।</string>
+  <string name="sync_first_later">अभी नहीं</string>
   <string name="sync_section_what">क्या सिंक करें</string>
   <string name="sync_what_settings">ऐप सेटिंग</string>
   <string name="sync_what_settings_summary">दिखावट, प्लेयर और अन्य प्राथमिकताएँ। फ़ोल्डर और फ़ाइल के स्थान प्रत्येक डिवाइस में ही रहते हैं।</string>

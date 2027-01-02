@@ -81,10 +81,25 @@ object DeviceSyncScreen : ScrollableSettingsScreen {
     val devices by manager.devices.collectAsState()
     val activity by manager.activity.collectAsState()
     var pendingOverwrite by remember { mutableStateOf<Pair<SyncDevice, String>?>(null) }
+    var pendingFirstSync by remember { mutableStateOf<SyncDevice?>(null) }
+    var promptedPairingId by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(manager) {
       manager.startDiscovery()
       onDispose { manager.stopDiscovery() }
+    }
+    // After pairing finishes, offer the one-time host choice so a fresh install never
+    // accidentally overwrites the host device's settings on the first sync.
+    LaunchedEffect(activity, devices) {
+      val current = activity ?: return@LaunchedEffect
+      val progress = current.progress
+      if (progress is SyncProgress.Done && progress.summary == null && promptedPairingId != current.deviceId) {
+        val pairedDevice = devices.firstOrNull { it.deviceId == current.deviceId && it.paired && it.lastSyncAt == 0L }
+        if (pairedDevice != null) {
+          promptedPairingId = current.deviceId
+          pendingFirstSync = pairedDevice
+        }
+      }
     }
     // A finished result stays up long enough to read, then clears.
     LaunchedEffect(activity) {
@@ -93,6 +108,17 @@ object DeviceSyncScreen : ScrollableSettingsScreen {
         delay(RESULT_VISIBLE_MS)
         manager.dismissActivity()
       }
+    }
+
+    pendingFirstSync?.let { device ->
+      FirstSyncDialog(
+        deviceName = device.name,
+        onSelect = { mode ->
+          manager.sync(device, mode)
+          pendingFirstSync = null
+        },
+        onDismiss = { pendingFirstSync = null },
+      )
     }
 
     pendingOverwrite?.let { (device, mode) ->
@@ -174,8 +200,17 @@ object DeviceSyncScreen : ScrollableSettingsScreen {
                 device = device,
                 activity = activity?.takeIf { it.deviceId == device.deviceId },
                 busy = activity?.progress.let { it is SyncProgress.Connecting || it is SyncProgress.AwaitingApproval },
-                onPair = { manager.pair(device) },
-                onSync = { manager.sync(device, SyncMode.MERGE) },
+                onPair = {
+                  promptedPairingId = null
+                  manager.pair(device)
+                },
+                onSync = {
+                  if (device.lastSyncAt == 0L) {
+                    pendingFirstSync = device
+                  } else {
+                    manager.sync(device, SyncMode.MERGE)
+                  }
+                },
                 onSend = { pendingOverwrite = device to SyncMode.PUSH },
                 onGet = { pendingOverwrite = device to SyncMode.PULL },
                 onUnpair = { manager.unpair(device) },
@@ -466,4 +501,87 @@ private fun OverwriteDialog(
       AppDialogTextButton(onClick = onDismiss) { Text(stringResource(R.string.sync_overwrite_cancel)) }
     },
   )
+}
+
+@Composable
+private fun FirstSyncDialog(
+  deviceName: String,
+  onSelect: (String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  AppAlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(stringResource(R.string.sync_first_title, deviceName)) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          stringResource(R.string.sync_first_message),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FirstSyncOption(
+          title = stringResource(R.string.sync_first_pull, deviceName),
+          summary = stringResource(R.string.sync_first_pull_summary, deviceName),
+          icon = Icons.RoundedFilled.Download,
+          primary = true,
+          onClick = { onSelect(SyncMode.PULL) },
+        )
+        FirstSyncOption(
+          title = stringResource(R.string.sync_first_push),
+          summary = stringResource(R.string.sync_first_push_summary, deviceName),
+          icon = Icons.RoundedFilled.Upload,
+          primary = false,
+          onClick = { onSelect(SyncMode.PUSH) },
+        )
+        FirstSyncOption(
+          title = stringResource(R.string.sync_first_merge),
+          summary = stringResource(R.string.sync_first_merge_summary),
+          icon = Icons.RoundedFilled.Sync,
+          primary = false,
+          onClick = { onSelect(SyncMode.MERGE) },
+        )
+      }
+    },
+    confirmButton = {},
+    dismissButton = {
+      AppDialogTextButton(onClick = onDismiss) { Text(stringResource(R.string.sync_first_later)) }
+    },
+  )
+}
+
+@Composable
+private fun FirstSyncOption(
+  title: String,
+  summary: String,
+  icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
+  primary: Boolean,
+  onClick: () -> Unit,
+) {
+  val content: @Composable () -> Unit = {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+      Column(modifier = Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.labelLarge)
+        Text(
+          summary,
+          style = MaterialTheme.typography.bodySmall,
+          color =
+            if (primary) {
+              MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+            } else {
+              MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+      }
+    }
+  }
+  if (primary) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
+  } else {
+    FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { content() }
+  }
 }

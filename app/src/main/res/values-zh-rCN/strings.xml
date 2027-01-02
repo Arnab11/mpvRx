@@ -3427,6 +3427,15 @@
   <string name="sync_overwrite_get_message">此设备上发生冲突的设置和项目将被 %1$s 中的内容替换。不删除任何内容。</string>
   <string name="sync_overwrite_confirm">继续</string>
   <string name="sync_overwrite_cancel">取消</string>
+  <string name="sync_first_title">首次与 %1$s 同步</string>
+  <string name="sync_first_message">请选择首次同步时以哪台设备为主机。此后将通过合并进行双向同步。</string>
+  <string name="sync_first_pull">使用 %1$s 的设置</string>
+  <string name="sync_first_pull_summary">用 %1$s 的内容替换此设备上已启用的设置和冲突项。</string>
+  <string name="sync_first_push">使用此设备的设置</string>
+  <string name="sync_first_push_summary">用此设备的内容替换 %1$s 上已启用的设置和冲突项。</string>
+  <string name="sync_first_merge">合并两者</string>
+  <string name="sync_first_merge_summary">合并两台设备的数据，较新的更改优先。</string>
+  <string name="sync_first_later">暂不</string>
   <string name="sync_section_what">同步内容</string>
   <string name="sync_what_settings">应用设置</string>
   <string name="sync_what_settings_summary">同步外观、播放器和其他偏好设置。文件夹和文件位置保留在各自设备上。</string>

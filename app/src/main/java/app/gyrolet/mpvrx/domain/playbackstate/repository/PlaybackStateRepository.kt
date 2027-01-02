@@ -14,6 +14,22 @@ import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 interface PlaybackStateRepository {
   suspend fun upsert(playbackState: PlaybackStateEntity)
 
+  /**
+   * Saves a playback state received from device sync while preserving its remote `updatedAt`
+   * timestamp so future merges compare the true last-modified time.
+   */
+  suspend fun upsertFromSync(playbackState: PlaybackStateEntity) {
+    upsert(playbackState)
+  }
+
+  /**
+   * Deletes a playback state received as a tombstone from device sync without creating a fresh
+   * local deletion timestamp.
+   */
+  suspend fun deleteFromSync(mediaTitle: String) {
+    deleteByTitle(mediaTitle)
+  }
+
   suspend fun getVideoDataByTitle(mediaTitle: String): PlaybackStateEntity?
 
   suspend fun getAllPlaybackStates(): List<PlaybackStateEntity>

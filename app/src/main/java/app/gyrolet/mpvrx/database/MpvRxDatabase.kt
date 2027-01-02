@@ -29,6 +29,7 @@ import app.gyrolet.mpvrx.database.dao.PlaylistDao
 import app.gyrolet.mpvrx.database.dao.RecentlyPlayedDao
 import app.gyrolet.mpvrx.database.dao.SecureMediaDao
 import app.gyrolet.mpvrx.database.dao.SnapshotFolderDao
+import app.gyrolet.mpvrx.database.dao.SyncTombstoneDao
 import app.gyrolet.mpvrx.database.dao.VideoMetadataDao
 import app.gyrolet.mpvrx.database.entities.AudiobookChapterEntity
 import app.gyrolet.mpvrx.database.entities.AudiobookEntity
@@ -47,6 +48,7 @@ import app.gyrolet.mpvrx.database.entities.PlaylistItemEntity
 import app.gyrolet.mpvrx.database.entities.RecentlyPlayedEntity
 import app.gyrolet.mpvrx.database.entities.SecureMediaEntity
 import app.gyrolet.mpvrx.database.entities.SnapshotFolderEntity
+import app.gyrolet.mpvrx.database.entities.SyncTombstoneEntity
 import app.gyrolet.mpvrx.database.entities.VideoMetadataEntity
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 
@@ -71,8 +73,9 @@ import app.gyrolet.mpvrx.domain.network.NetworkConnection
     AudiobookshelfServerEntity::class,
     FrameCaptureEntity::class,
     SnapshotFolderEntity::class,
+    SyncTombstoneEntity::class,
   ],
-  version = 35,
+  version = 36,
   exportSchema = true,
 )
 @TypeConverters(NetworkProtocolConverter::class, NetworkStreamEntryTypeConverter::class)
@@ -108,4 +111,6 @@ abstract class MpvRxDatabase : RoomDatabase() {
   abstract fun frameCaptureDao(): FrameCaptureDao
 
   abstract fun snapshotFolderDao(): SnapshotFolderDao
+
+  abstract fun syncTombstoneDao(): SyncTombstoneDao
 }

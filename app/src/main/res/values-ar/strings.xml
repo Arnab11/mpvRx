@@ -3551,6 +3551,15 @@
   <string name="sync_overwrite_get_message">ستُستبدل الإعدادات والعناصر المتعارضة على هذا الجهاز بنظيراتها من %1$s. لن يُحذف شيء.</string>
   <string name="sync_overwrite_confirm">متابعة</string>
   <string name="sync_overwrite_cancel">إلغاء</string>
+  <string name="sync_first_title">المزامنة الأولى مع %1$s</string>
+  <string name="sync_first_message">اختر الجهاز الذي يجب أن يعمل كمضيف في هذه المزامنة الأولى. بعد ذلك، ستعمل المزامنة في الاتجاهين عبر الدمج.</string>
+  <string name="sync_first_pull">استخدام إعدادات %1$s</string>
+  <string name="sync_first_pull_summary">استبدال الإعدادات المفعّلة والتعارضات على هذا الجهاز بإعدادات %1$s.</string>
+  <string name="sync_first_push">استخدام إعدادات هذا الجهاز</string>
+  <string name="sync_first_push_summary">استبدال الإعدادات المفعّلة والتعارضات على %1$s بإعدادات هذا الجهاز.</string>
+  <string name="sync_first_merge">دمج كليهما</string>
+  <string name="sync_first_merge_summary">دمج كلا الجهازين؛ التغييرات الأحدث هي المعتمدة.</string>
+  <string name="sync_first_later">ليس الآن</string>
   <string name="sync_section_what">ما الذي تريد مزامنته</string>
   <string name="sync_what_settings">إعدادات التطبيق</string>
   <string name="sync_what_settings_summary">المظهر والمشغّل والتفضيلات الأخرى. تبقى المجلدات ومواقع الملفات على كل جهاز.</string>

@@ -226,7 +226,7 @@ internal class DeviceSyncManager(
         }
         val reply =
           try {
-            serveRequest(channel, request.syncMode)
+            serveRequest(channel, request.syncMode, request.syncSince, peerDeviceId)
             RemoteMessage(type = RemoteMessageType.SYNC_DONE, ok = true)
           } catch (cancelled: CancellationException) {
             throw cancelled
@@ -248,16 +248,29 @@ internal class DeviceSyncManager(
   private suspend fun serveRequest(
     channel: RemoteChannel,
     mode: String?,
+    syncSince: Long?,
+    peerDeviceId: String?,
   ) {
+    val since =
+      when (mode) {
+        SyncMode.MERGE -> syncSince ?: incrementalSince(peerDeviceId)
+        else -> 0L
+      }
     when (mode) {
       SyncMode.MERGE -> {
         engine.apply(SyncTransfer.decode(SyncTransfer.receive(channel)), overwrite = false)
-        SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot()))
+        SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot(since)))
       }
       SyncMode.PUSH -> engine.apply(SyncTransfer.decode(SyncTransfer.receive(channel)), overwrite = true)
-      SyncMode.PULL -> SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot()))
+      SyncMode.PULL -> SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot(0L)))
       else -> throw IllegalArgumentException("Unknown sync mode")
     }
+  }
+
+  private fun incrementalSince(peerDeviceId: String?): Long {
+    if (peerDeviceId == null) return 0L
+    val last = store.lastSyncAt(peerDeviceId)
+    return if (last > 0L) (last - INCREMENTAL_BUFFER_MS).coerceAtLeast(0L) else 0L
   }
 
   private fun buildDevices(services: List<RemoteService>): List<SyncDevice> {
@@ -345,7 +358,7 @@ internal class DeviceSyncManager(
             }
           if (mode == null) return@withContext SyncProgress.Done(null)
           socket.soTimeout = TRANSFER_TIMEOUT_MS
-          val summary = runClient(ready.channel, mode)
+          val summary = runClient(ready.channel, mode, ready.peerId)
           store.setLastSyncAt(ready.peerId, System.currentTimeMillis())
           SyncProgress.Done(summary)
         }
@@ -363,16 +376,18 @@ internal class DeviceSyncManager(
   private suspend fun runClient(
     channel: RemoteChannel,
     mode: String,
+    peerDeviceId: String,
   ): SyncSummary {
-    channel.send(RemoteMessage(type = RemoteMessageType.SYNC_START, syncMode = mode))
+    val since = if (mode == SyncMode.MERGE) incrementalSince(peerDeviceId) else 0L
+    channel.send(RemoteMessage(type = RemoteMessageType.SYNC_START, syncMode = mode, syncSince = since))
     val summary =
       when (mode) {
         SyncMode.MERGE -> {
-          SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot()))
+          SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot(since)))
           engine.apply(SyncTransfer.decode(SyncTransfer.receive(channel)), overwrite = false)
         }
         SyncMode.PUSH -> {
-          SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot()))
+          SyncTransfer.send(channel, SyncTransfer.encode(engine.buildSnapshot(0L)))
           SyncSummary()
         }
         SyncMode.PULL -> engine.apply(SyncTransfer.decode(SyncTransfer.receive(channel)), overwrite = true)
@@ -408,7 +423,10 @@ internal class DeviceSyncManager(
     val minimumGap = if (frequency == AutoSyncFrequency.OnOpen) ON_OPEN_MIN_GAP_MS else frequency.intervalMs
     val due =
       remoteStore.syncPeers().filter {
-        now - store.lastSyncAt(it.deviceId) >= minimumGap &&
+        val lastSync = store.lastSyncAt(it.deviceId)
+        // Never auto-merge a newly paired device before the user completes first-time setup.
+        lastSync > 0L &&
+          now - lastSync >= minimumGap &&
           now - (autoAttempts[it.deviceId] ?: 0L) >= AUTO_RETRY_GAP_MS
       }
     if (due.isEmpty()) return
@@ -447,5 +465,6 @@ internal class DeviceSyncManager(
     const val AUTO_CHECK_INTERVAL_MS = 60_000L
     const val ON_OPEN_MIN_GAP_MS = 60_000L
     const val AUTO_RETRY_GAP_MS = 5 * 60_000L
+    const val INCREMENTAL_BUFFER_MS = 5 * 60_000L
   }
 }

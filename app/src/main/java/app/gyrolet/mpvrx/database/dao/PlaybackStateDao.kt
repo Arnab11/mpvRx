@@ -43,6 +43,9 @@ interface PlaybackStateDao {
   @Query("SELECT * FROM PlaybackStateEntity")
   suspend fun getAllPlaybackStates(): List<PlaybackStateEntity>
 
+  @Query("SELECT * FROM PlaybackStateEntity WHERE updatedAt >= :since")
+  suspend fun getModifiedSince(since: Long): List<PlaybackStateEntity>
+
   @Upsert
   suspend fun upsertAll(playbackStates: List<PlaybackStateEntity>)
 }

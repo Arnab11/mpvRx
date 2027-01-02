@@ -3449,6 +3449,15 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="sync_overwrite_get_message">Abweichende Einstellungen und Einträge auf diesem Gerät werden durch diejenigen von %1$s ersetzt. Nichts wird gelöscht.</string>
   <string name="sync_overwrite_confirm">Fortfahren</string>
   <string name="sync_overwrite_cancel">Abbrechen</string>
+  <string name="sync_first_title">Erste Synchronisierung mit %1$s</string>
+  <string name="sync_first_message">Wähle aus, welches Gerät bei dieser ersten Synchronisierung als Host dienen soll. Danach erfolgt die Synchronisierung in beide Richtungen per Zusammenführen.</string>
+  <string name="sync_first_pull">Einstellungen von %1$s übernehmen</string>
+  <string name="sync_first_pull_summary">Aktivierte Einstellungen und Konflikte auf diesem Gerät durch die von %1$s ersetzen.</string>
+  <string name="sync_first_push">Einstellungen dieses Geräts verwenden</string>
+  <string name="sync_first_push_summary">Aktivierte Einstellungen und Konflikte auf %1$s durch die dieses Geräts ersetzen.</string>
+  <string name="sync_first_merge">Beide zusammenführen</string>
+  <string name="sync_first_merge_summary">Beide Geräte kombinieren; neuere Änderungen gewinnen.</string>
+  <string name="sync_first_later">Nicht jetzt</string>
   <string name="sync_section_what">Zu synchronisierende Daten</string>
   <string name="sync_what_settings">App-Einstellungen</string>
   <string name="sync_what_settings_summary">Darstellung, Player und andere Einstellungen. Ordner und Dateipfade bleiben lokal auf jedem Gerät.</string>

@@ -2782,6 +2782,15 @@
   <string name="sync_overwrite_get_message">Conflicting settings and items on this device are replaced with the ones from %1$s. Nothing is deleted.</string>
   <string name="sync_overwrite_confirm">Continue</string>
   <string name="sync_overwrite_cancel">Cancel</string>
+  <string name="sync_first_title">First-time sync with %1$s</string>
+  <string name="sync_first_message">Choose which device should act as the host for this first sync. After this, syncing works both ways with Merge.</string>
+  <string name="sync_first_pull">Use %1$s\'s setup</string>
+  <string name="sync_first_pull_summary">Replace enabled settings and conflicts on this device with %1$s\'s.</string>
+  <string name="sync_first_push">Use this device\'s setup</string>
+  <string name="sync_first_push_summary">Replace enabled settings and conflicts on %1$s with this device\'s.</string>
+  <string name="sync_first_merge">Merge both</string>
+  <string name="sync_first_merge_summary">Combine both devices; newer changes win.</string>
+  <string name="sync_first_later">Not now</string>
   <string name="sync_section_what">What to sync</string>
   <string name="sync_what_settings">App settings</string>
   <string name="sync_what_settings_summary">Appearance, player and other preferences. Folders and file locations stay on each device.</string>

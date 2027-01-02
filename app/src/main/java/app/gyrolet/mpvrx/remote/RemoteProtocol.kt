@@ -59,6 +59,8 @@ internal data class RemoteMessage(
   val reason: String? = null,
   /** Device sync: merge, push or pull. */
   val syncMode: String? = null,
+  /** Device sync: epoch millis for incremental delta sync (0 or null = full snapshot). */
+  val syncSince: Long? = null,
   /** Device sync: true on the final chunk of a payload. */
   val last: Boolean? = null,
 )

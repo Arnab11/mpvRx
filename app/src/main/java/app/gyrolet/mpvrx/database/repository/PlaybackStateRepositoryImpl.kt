@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.database.repository
 
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
+import app.gyrolet.mpvrx.database.entities.SyncTombstoneEntity
 import app.gyrolet.mpvrx.domain.playbackstate.repository.PlaybackStateRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,9 +30,24 @@ class PlaybackStateRepositoryImpl(
 
   override suspend fun upsert(playbackState: PlaybackStateEntity) {
     // A library refresh must not refill the cache with a pre-EOF row after this write.
+    val stamped = playbackState.copy(updatedAt = System.currentTimeMillis())
+    cacheMutex.withLock {
+      database.videoDataDao().upsert(stamped)
+      stateCache[stamped.mediaTitle] = stamped
+    }
+  }
+
+  override suspend fun upsertFromSync(playbackState: PlaybackStateEntity) {
     cacheMutex.withLock {
       database.videoDataDao().upsert(playbackState)
       stateCache[playbackState.mediaTitle] = playbackState
+    }
+  }
+
+  override suspend fun deleteFromSync(mediaTitle: String) {
+    cacheMutex.withLock {
+      database.videoDataDao().deleteByTitle(mediaTitle)
+      stateCache.remove(mediaTitle)
     }
   }
 
@@ -64,6 +80,19 @@ class PlaybackStateRepositoryImpl(
 
   override suspend fun clearAllPlaybackStates() {
     cacheMutex.withLock {
+      val now = System.currentTimeMillis()
+      val existing = database.videoDataDao().getAllPlaybackStates()
+      if (existing.isNotEmpty()) {
+        database.syncTombstoneDao().upsertAll(
+          existing.map {
+            SyncTombstoneEntity(
+              entityType = SyncTombstoneEntity.TYPE_PLAYBACK_STATE,
+              entityKey = it.mediaTitle,
+              deletedAt = now,
+            )
+          },
+        )
+      }
       database.videoDataDao().clearAllPlaybackStates()
       stateCache.clear()
       allStatesLoaded.set(true)
@@ -72,6 +101,13 @@ class PlaybackStateRepositoryImpl(
 
   override suspend fun deleteByTitle(mediaTitle: String) {
     cacheMutex.withLock {
+      database.syncTombstoneDao().upsert(
+        SyncTombstoneEntity(
+          entityType = SyncTombstoneEntity.TYPE_PLAYBACK_STATE,
+          entityKey = mediaTitle,
+          deletedAt = System.currentTimeMillis(),
+        ),
+      )
       database.videoDataDao().deleteByTitle(mediaTitle)
       stateCache.remove(mediaTitle)
     }

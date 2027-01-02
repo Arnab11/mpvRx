@@ -9,15 +9,22 @@
 
 package app.gyrolet.mpvrx.database.repository
 
+import app.gyrolet.mpvrx.database.dao.NetworkConnectionDao
 import app.gyrolet.mpvrx.database.dao.RecentlyPlayedDao
+import app.gyrolet.mpvrx.database.dao.SyncTombstoneDao
 import app.gyrolet.mpvrx.database.entities.RecentlyPlayedEntity
+import app.gyrolet.mpvrx.database.entities.SyncTombstoneEntity
 import app.gyrolet.mpvrx.domain.recentlyplayed.repository.RecentlyPlayedRepository
+import app.gyrolet.mpvrx.sync.buildNetworkRef
+import app.gyrolet.mpvrx.sync.parentFolderName
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class RecentlyPlayedRepositoryImpl(
   private val recentlyPlayedDao: RecentlyPlayedDao,
+  private val syncTombstoneDao: SyncTombstoneDao? = null,
+  private val networkConnectionDao: NetworkConnectionDao? = null,
 ) : RecentlyPlayedRepository {
   // Serializes the check-then-insert below so concurrent calls for the same file (e.g. duplicate
   // file-loaded callbacks) can't both miss the existing row and insert two entries with the same
@@ -110,10 +117,47 @@ class RecentlyPlayedRepositoryImpl(
   ): List<RecentlyPlayedEntity> = recentlyPlayedDao.getRecentlyPlayedBySource(launchSource, limit)
 
   override suspend fun clearAll() {
+    syncTombstoneDao?.let { tombstones ->
+      val now = System.currentTimeMillis()
+      val existing = recentlyPlayedDao.getAllForSync()
+      if (existing.isNotEmpty()) {
+        val connectionsById =
+          networkConnectionDao?.getAllConnectionsIncludingDeleted()?.associateBy { it.id }.orEmpty()
+        tombstones.upsertAll(
+          existing.map { row ->
+            val key = buildNetworkRef(row.filePath, connectionsById)?.stableKey() ?: row.filePath
+            SyncTombstoneEntity(
+              entityType = SyncTombstoneEntity.TYPE_RECENTLY_PLAYED,
+              entityKey = key,
+              deletedAt = now,
+              fileName = row.fileName,
+              parentFolder = parentFolderName(row.filePath).orEmpty(),
+            )
+          },
+        )
+      }
+    }
     recentlyPlayedDao.clearAll()
   }
 
   override suspend fun deleteByFilePath(filePath: String) {
+    if (filePath.isNotBlank()) {
+      syncTombstoneDao?.let { tombstones ->
+        val existing = recentlyPlayedDao.getByFilePath(filePath)
+        val connectionsById =
+          networkConnectionDao?.getAllConnectionsIncludingDeleted()?.associateBy { it.id }.orEmpty()
+        val key = buildNetworkRef(filePath, connectionsById)?.stableKey() ?: filePath
+        tombstones.upsert(
+          SyncTombstoneEntity(
+            entityType = SyncTombstoneEntity.TYPE_RECENTLY_PLAYED,
+            entityKey = key,
+            deletedAt = System.currentTimeMillis(),
+            fileName = existing?.fileName ?: filePath.substringAfterLast('/'),
+            parentFolder = parentFolderName(filePath).orEmpty(),
+          ),
+        )
+      }
+    }
     recentlyPlayedDao.deleteByFilePath(filePath)
   }
 

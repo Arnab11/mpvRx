@@ -7,10 +7,23 @@ import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 import app.gyrolet.mpvrx.database.entities.PlaylistEntity
 import app.gyrolet.mpvrx.database.entities.PlaylistItemEntity
 import app.gyrolet.mpvrx.database.entities.RecentlyPlayedEntity
+import app.gyrolet.mpvrx.database.entities.SyncTombstoneEntity
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 import kotlinx.serialization.Serializable
 
 internal const val SYNC_FORMAT_VERSION = 1
+
+/**
+ * A history row enriched with device-independent matching hints (parent folder name to avoid
+ * same-filename collisions across folders, and a canonical network-share reference when stored
+ * under a device-local `mpvrx-network://` connection id).
+ */
+@Serializable
+internal data class SyncHistoryEntry(
+  val entity: RecentlyPlayedEntity,
+  val parentFolder: String? = null,
+  val networkRef: SyncNetworkRef? = null,
+)
 
 /** A playlist with its items, in playlist order. */
 @Serializable
@@ -32,6 +45,9 @@ internal data class SyncSnapshot(
   val settingsXml: String? = null,
   val playbackStates: List<PlaybackStateEntity>? = null,
   val recentlyPlayed: List<RecentlyPlayedEntity>? = null,
+  val historyEntries: List<SyncHistoryEntry>? = null,
+  val historyTombstones: List<SyncTombstoneEntity>? = null,
+  val sinceTimestamp: Long = 0L,
   val playlists: List<SyncPlaylist>? = null,
   val bookmarks: List<PlaybackBookmarkEntity>? = null,
   val connections: List<NetworkConnection>? = null,

@@ -3492,6 +3492,15 @@
   <string name="sync_overwrite_get_message">Конфликтующие настройки и элементы на этом устройстве заменяются данными с %1$s. Ничего не удаляется.</string>
   <string name="sync_overwrite_confirm">Продолжить</string>
   <string name="sync_overwrite_cancel">Отмена</string>
+  <string name="sync_first_title">Первая синхронизация с %1$s</string>
+  <string name="sync_first_message">Выберите, какое устройство будет основным при первой синхронизации. После этого синхронизация будет работать в обе стороны через объединение.</string>
+  <string name="sync_first_pull">Использовать настройки %1$s</string>
+  <string name="sync_first_pull_summary">Заменить включённые настройки и конфликты на этом устройстве данными с %1$s.</string>
+  <string name="sync_first_push">Использовать настройки этого устройства</string>
+  <string name="sync_first_push_summary">Заменить включённые настройки и конфликты на %1$s данными с этого устройства.</string>
+  <string name="sync_first_merge">Объединить оба</string>
+  <string name="sync_first_merge_summary">Объединить данные обоих устройств; более новые изменения побеждают.</string>
+  <string name="sync_first_later">Не сейчас</string>
   <string name="sync_section_what">Что синхронизировать</string>
   <string name="sync_what_settings">Настройки приложения</string>
   <string name="sync_what_settings_summary">Внешний вид, плеер и другие параметры. Папки и расположение файлов остаются на каждом устройстве.</string>

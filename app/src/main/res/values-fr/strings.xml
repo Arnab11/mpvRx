@@ -3468,6 +3468,15 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="sync_overwrite_get_message">Les paramètres et éléments en conflit sur cet appareil sont remplacés par ceux de %1$s. Rien n’est supprimé.</string>
   <string name="sync_overwrite_confirm">Continuer</string>
   <string name="sync_overwrite_cancel">Annuler</string>
+  <string name="sync_first_title">Première synchronisation avec %1$s</string>
+  <string name="sync_first_message">Choisissez quel appareil doit servir d\'hôte pour cette première synchronisation. Ensuite, la synchronisation fonctionnera dans les deux sens via Fusionner.</string>
+  <string name="sync_first_pull">Utiliser la configuration de %1$s</string>
+  <string name="sync_first_pull_summary">Remplacer les paramètres activés et les conflits sur cet appareil par ceux de %1$s.</string>
+  <string name="sync_first_push">Utiliser la configuration de cet appareil</string>
+  <string name="sync_first_push_summary">Remplacer les paramètres activés et les conflits sur %1$s par ceux de cet appareil.</string>
+  <string name="sync_first_merge">Fusionner les deux</string>
+  <string name="sync_first_merge_summary">Combiner les deux appareils ; les modifications les plus récentes l\'emportent.</string>
+  <string name="sync_first_later">Pas maintenant</string>
   <string name="sync_section_what">Éléments à synchroniser</string>
   <string name="sync_what_settings">Paramètres de l’application</string>
   <string name="sync_what_settings_summary">Apparence, lecteur et autres préférences. Les dossiers et emplacements des fichiers restent sur chaque appareil.</string>

@@ -8,7 +8,9 @@ import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 import app.gyrolet.mpvrx.database.entities.PlaylistEntity
 import app.gyrolet.mpvrx.database.entities.PlaylistItemEntity
 import app.gyrolet.mpvrx.database.entities.RecentlyPlayedEntity
+import app.gyrolet.mpvrx.database.entities.SyncTombstoneEntity
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
+import app.gyrolet.mpvrx.domain.network.NetworkPlaybackUri
 import app.gyrolet.mpvrx.domain.playbackstate.repository.PlaybackStateRepository
 import app.gyrolet.mpvrx.preferences.SettingsManager
 import app.gyrolet.mpvrx.remote.RemoteControlStore
@@ -17,24 +19,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-private val portableSchemes = setOf("http", "https", "rtmp", "rtmps", "rtsp", "mms", "mmsh", "udp", "rtp")
-
-/**
- * True for a media reference that means the same on every device. Local paths and content URIs do
- * not, and neither do SMB/FTP/SFTP/DLNA entries, which point at a saved connection by this device's
- * own row id. Loopback URLs belong to a player proxy running here.
- */
-internal fun isPortableUri(value: String): Boolean {
-  val scheme = value.substringBefore("://", "").lowercase()
-  if (scheme !in portableSchemes) return false
-  val rest = value.substring(scheme.length + 3).lowercase()
-  return !(rest.startsWith("127.") || rest.startsWith("localhost") || rest.startsWith("[::1]"))
-}
-
 /**
  * Builds the snapshot this device offers and merges one it receives. A section is offered and
  * accepted only while its toggle is on here, so each device decides for itself what leaves and
- * what comes in. Merging adds and updates; it never deletes anything.
+ * what comes in. History deletions are propagated via tombstones; other sections only add/update.
  */
 internal class DeviceSyncEngine(
   private val context: Context,
@@ -48,16 +36,74 @@ internal class DeviceSyncEngine(
   // Incoming merges from several peers, and a merge started from this device, take turns.
   private val applyLock = Mutex()
 
-  suspend fun buildSnapshot(): SyncSnapshot =
+  suspend fun buildSnapshot(sinceTimestamp: Long = 0L): SyncSnapshot =
     withContext(Dispatchers.IO) {
       val config = store.load()
+      val effectiveSince = sinceTimestamp.coerceAtLeast(0L)
+      val tombstoneDao = database.syncTombstoneDao()
+      if (config.history) {
+        tombstoneDao.deleteOlderThan(System.currentTimeMillis() - TOMBSTONE_RETENTION_MS)
+      }
+
+      val connectionsById =
+        if (config.history) {
+          database.networkConnectionDao().getAllConnectionsIncludingDeleted().associateBy { it.id }
+        } else {
+          emptyMap()
+        }
+
+      val recentRows =
+        if (config.history) {
+          if (effectiveSince > 0L) {
+            database.recentlyPlayedDao().getModifiedSince(effectiveSince)
+          } else {
+            database.recentlyPlayedDao().getAllForSync()
+          }
+        } else {
+          null
+        }
+
+      val stateRows =
+        if (config.history) {
+          if (effectiveSince > 0L) {
+            database.videoDataDao().getModifiedSince(effectiveSince)
+          } else {
+            playbackStates.getAllPlaybackStates()
+          }
+        } else {
+          null
+        }
+
+      val tombstones =
+        if (config.history) {
+          if (effectiveSince > 0L) {
+            tombstoneDao.getModifiedSince(effectiveSince)
+          } else {
+            tombstoneDao.getAll()
+          }
+        } else {
+          null
+        }
+
+      val historyEntries =
+        recentRows?.map { row ->
+          SyncHistoryEntry(
+            entity = row,
+            parentFolder = parentFolderName(row.filePath),
+            networkRef = buildNetworkRef(row.filePath, connectionsById),
+          )
+        }
+
       SyncSnapshot(
         deviceId = RemoteControlStore(context).tvId,
         settingsModifiedAt = if (config.settings) store.settingsModifiedAt else 0L,
         settingsXml =
           if (config.settings) settingsManager.exportForSync(config.credentials).decodeToString() else null,
-        playbackStates = if (config.history) playbackStates.getAllPlaybackStates() else null,
-        recentlyPlayed = if (config.history) database.recentlyPlayedDao().getForSync(HISTORY_LIMIT) else null,
+        playbackStates = stateRows,
+        recentlyPlayed = recentRows,
+        historyEntries = historyEntries,
+        historyTombstones = tombstones,
+        sinceTimestamp = effectiveSince,
         playlists = if (config.library) readPlaylists() else null,
         bookmarks =
           if (config.library) {
@@ -80,9 +126,10 @@ internal class DeviceSyncEngine(
         val config = store.load()
         var summary = SyncSummary()
         if (config.settings) summary += applySettings(snapshot, overwrite, config.credentials)
+        // Apply servers before history so newly synced connections exist when mapping network history items.
+        if (config.servers) summary += applyServers(snapshot, overwrite, config.credentials)
         if (config.history) summary += applyHistory(snapshot, overwrite)
         if (config.library) summary += applyLibrary(snapshot)
-        if (config.servers) summary += applyServers(snapshot, overwrite, config.credentials)
         summary
       }
     }
@@ -136,13 +183,55 @@ internal class DeviceSyncEngine(
   ): SyncSummary {
     var changed = 0
     val recentDao = database.recentlyPlayedDao()
-    val remoteRecent = snapshot.recentlyPlayed.orEmpty()
+    val tombstoneDao = database.syncTombstoneDao()
+    val localConnections = database.networkConnectionDao().getAllConnectionsIncludingDeleted()
+    val connectionsById = localConnections.associateBy { it.id }
 
+    // 1. Apply incoming deletion tombstones first so deleted items are removed only when the
+    //    deletion is newer than the local copy (re-watching afterwards wins).
+    for (tombstone in snapshot.historyTombstones.orEmpty()) {
+      val existingTombstone = tombstoneDao.get(tombstone.entityType, tombstone.entityKey)
+      if (existingTombstone == null || tombstone.deletedAt > existingTombstone.deletedAt) {
+        tombstoneDao.upsert(tombstone)
+      }
+      when (tombstone.entityType) {
+        SyncTombstoneEntity.TYPE_PLAYBACK_STATE -> {
+          val local = playbackStates.getVideoDataByTitle(tombstone.entityKey) ?: continue
+          if (overwrite || tombstone.deletedAt >= local.updatedAt) {
+            playbackStates.deleteFromSync(tombstone.entityKey)
+            changed++
+          }
+        }
+        SyncTombstoneEntity.TYPE_RECENTLY_PLAYED -> {
+          val target = findHistoryRowForTombstone(tombstone, recentDao, connectionsById) ?: continue
+          if (overwrite || tombstone.deletedAt >= target.timestamp) {
+            recentDao.deleteByFilePath(target.filePath)
+            changed++
+          }
+        }
+      }
+    }
+
+    val tombstonesByKey =
+      tombstoneDao.getAll().associateBy { "${it.entityType}:${it.entityKey}" }
+
+    val incomingEntries =
+      snapshot.historyEntries
+        ?: snapshot.recentlyPlayed.orEmpty().map { row ->
+          SyncHistoryEntry(entity = row, parentFolder = parentFolderName(row.filePath))
+        }
+    val remoteRecent = incomingEntries.map { it.entity }
+
+    // 2. Apply playback states using dedicated `updatedAt` timestamps when available.
     snapshot.playbackStates?.let { remoteStates ->
       val local = playbackStates.getAllPlaybackStates().associateBy { it.mediaTitle }
-      val localPlayed = playedAt(recentDao.getForSync(HISTORY_LIMIT))
+      val localPlayed = playedAt(recentDao.getAllForSync())
       val remotePlayed = playedAt(remoteRecent)
       for (remote in remoteStates) {
+        val stateTombstone = tombstonesByKey["${SyncTombstoneEntity.TYPE_PLAYBACK_STATE}:${remote.mediaTitle}"]
+        if (!overwrite && stateTombstone != null && stateTombstone.deletedAt >= remote.updatedAt) {
+          continue
+        }
         val current = local[remote.mediaTitle]
         val take =
           current == null ||
@@ -156,26 +245,46 @@ internal class DeviceSyncEngine(
             externalAudio = current?.externalAudio.orEmpty(),
           )
         if (merged == current) continue
-        playbackStates.upsert(merged)
+        playbackStates.upsertFromSync(merged)
         changed++
       }
     }
 
-    for (remote in remoteRecent) {
-      if (isPortableUri(remote.filePath)) {
-        val current = recentDao.getByFilePath(remote.filePath)
-        if (current == null) {
-          recentDao.insert(remote.copy(id = 0, playlistId = null))
-          changed++
-        } else if (isNewer(remote.timestamp, current.timestamp, overwrite)) {
-          recentDao.insert(current.copy(timestamp = remote.timestamp))
-          changed++
+    // 3. Apply recently played entries:
+    //    - Network share refs mapped to local connection id (can insert or exact-update).
+    //    - Portable URLs matched by exact filePath (can insert or exact-update).
+    //    - Local/non-portable files matched using parent folder, file size, and duration so
+    //      different folders with the same filename never collide.
+    for (entry in incomingEntries) {
+      val remote = entry.entity
+      val networkRef = entry.networkRef
+      val matchedConnection =
+        networkRef?.let { ref ->
+          localConnections.firstOrNull { !it.isDeleted && ref.matchesConnection(it) }
         }
+
+      if (networkRef != null && matchedConnection != null) {
+        val stableKey = networkRef.stableKey()
+        val tombstone = tombstonesByKey["${SyncTombstoneEntity.TYPE_RECENTLY_PLAYED}:$stableKey"]
+        if (!overwrite && tombstone != null && tombstone.deletedAt >= remote.timestamp) continue
+        val localUri = runCatching { NetworkPlaybackUri.create(matchedConnection.id, networkRef.filePath) }.getOrNull()
+        if (localUri != null) {
+          if (upsertExactHistory(recentDao, remote.copy(filePath = localUri), overwrite)) changed++
+          continue
+        }
+      }
+
+      if (isPortableUri(remote.filePath)) {
+        val tombstone = tombstonesByKey["${SyncTombstoneEntity.TYPE_RECENTLY_PLAYED}:${remote.filePath}"]
+        if (!overwrite && tombstone != null && tombstone.deletedAt >= remote.timestamp) continue
+        if (upsertExactHistory(recentDao, remote, overwrite)) changed++
       } else {
-        // A local file is the same video here only if a file of that name was played on this device.
-        val current = recentDao.getNewestByFileName(remote.fileName) ?: continue
+        val candidates = recentDao.getAllByFileName(remote.fileName)
+        val current = findBestLocalHistoryMatch(remote, entry.parentFolder, candidates) ?: continue
+        val tombstone = tombstonesByKey["${SyncTombstoneEntity.TYPE_RECENTLY_PLAYED}:${current.filePath}"]
+        if (!overwrite && tombstone != null && tombstone.deletedAt >= remote.timestamp) continue
         if (isNewer(remote.timestamp, current.timestamp, overwrite)) {
-          recentDao.insert(current.copy(timestamp = remote.timestamp))
+          recentDao.insert(mergeHistoryMetadata(current, remote))
           changed++
         }
       }
@@ -183,17 +292,60 @@ internal class DeviceSyncEngine(
     return SyncSummary(history = changed)
   }
 
-  /**
-   * Resume rows carry no timestamp, so the last-played time of the same file decides, and failing
-   * that, whichever got further.
-   */
-  private fun prefersRemoteResume(
-    remote: PlaybackStateEntity,
-    local: PlaybackStateEntity,
-    remoteTime: Long?,
-    localTime: Long?,
-  ): Boolean =
-    if (remoteTime != null && localTime != null) remoteTime > localTime else remote.lastPosition > local.lastPosition
+  private suspend fun upsertExactHistory(
+    recentDao: app.gyrolet.mpvrx.database.dao.RecentlyPlayedDao,
+    remote: RecentlyPlayedEntity,
+    overwrite: Boolean,
+  ): Boolean {
+    val current = recentDao.getByFilePath(remote.filePath)
+    return if (current == null) {
+      recentDao.insert(remote.copy(id = 0, playlistId = null))
+      true
+    } else if (isNewer(remote.timestamp, current.timestamp, overwrite)) {
+      recentDao.insert(mergeHistoryMetadata(current, remote))
+      true
+    } else {
+      false
+    }
+  }
+
+  private fun mergeHistoryMetadata(
+    current: RecentlyPlayedEntity,
+    remote: RecentlyPlayedEntity,
+  ): RecentlyPlayedEntity =
+    current.copy(
+      timestamp = remote.timestamp,
+      videoTitle = current.videoTitle ?: remote.videoTitle,
+      duration = if (current.duration > 0L) current.duration else remote.duration,
+      fileSize = if (current.fileSize > 0L) current.fileSize else remote.fileSize,
+      width = if (current.width > 0) current.width else remote.width,
+      height = if (current.height > 0) current.height else remote.height,
+      artworkUrl = current.artworkUrl ?: remote.artworkUrl,
+    )
+
+  private suspend fun findHistoryRowForTombstone(
+    tombstone: SyncTombstoneEntity,
+    recentDao: app.gyrolet.mpvrx.database.dao.RecentlyPlayedDao,
+    connectionsById: Map<Long, NetworkConnection>,
+  ): RecentlyPlayedEntity? {
+    if (tombstone.entityKey.startsWith("net://")) {
+      return recentDao.getAllForSync().firstOrNull { row ->
+        buildNetworkRef(row.filePath, connectionsById)?.stableKey() == tombstone.entityKey
+      }
+    }
+    recentDao.getByFilePath(tombstone.entityKey)?.let { return it }
+    if (tombstone.fileName.isNotBlank()) {
+      val candidates = recentDao.getAllByFileName(tombstone.fileName)
+      val stub =
+        RecentlyPlayedEntity(
+          filePath = tombstone.entityKey,
+          fileName = tombstone.fileName,
+          timestamp = tombstone.deletedAt,
+        )
+      return findBestLocalHistoryMatch(stub, tombstone.parentFolder.ifEmpty { null }, candidates)
+    }
+    return null
+  }
 
   private fun isNewer(
     remote: Long,
@@ -320,10 +472,10 @@ internal class DeviceSyncEngine(
       path == other.path
 
   private companion object {
-    const val HISTORY_LIMIT = 500
     const val STREAM_LIMIT = 500
     const val PLAYLIST_ITEM_LIMIT = 5_000
     const val SQL_VARIABLE_CHUNK = 500
     const val SETTINGS_IGNORE_MS = 3_000L
+    const val TOMBSTONE_RETENTION_MS = 90L * 24L * 60L * 60L * 1000L
   }
 }

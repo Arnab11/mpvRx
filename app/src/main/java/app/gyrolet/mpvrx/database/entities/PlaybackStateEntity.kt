@@ -53,4 +53,7 @@ data class PlaybackStateEntity(
   // The hand-picked secondary subtitle track paired with [manualSid]: >0 is an mpv track id,
   // 0 is no secondary track in the manual choice, -1 is no manual record.
   val manualSecondarySid: Int = -1,
+  // Epoch millis when this playback state was last saved locally or received from sync.
+  // Used by device sync so a newer rewind/restart beats an older, further-along position.
+  val updatedAt: Long = 0L,
 )
