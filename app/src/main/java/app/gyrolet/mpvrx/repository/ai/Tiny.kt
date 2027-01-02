@@ -23,7 +23,7 @@ import java.nio.ByteOrder
 
 internal val packs =
   mapOf(
-    "en" to "en-ru-uk.tzf",
+    "en" to "en.tzf",
     "ru" to "en-ru-uk.tzf",
     "uk" to "en-ru-uk.tzf",
     "es" to "en-es-it-pt.tzf",

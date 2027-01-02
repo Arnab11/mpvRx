@@ -58,7 +58,7 @@ find_program(ASR_CARGO cargo HINTS "$ENV{USERPROFILE}/.cargo/bin" "$ENV{HOME}/.c
 if(ASR_CARGO)
     # Sparse checkout avoids pulling more than a gigabyte of model weights.
     find_package(Git REQUIRED)
-    set(revision c2e03f26442ab2e4b9e14c3919a85eede2f86d84)
+    set(revision 1aeee83863b9fd795a8b994965d379735dfdab67)
     set(tinyasr_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/tiny-${revision}")
     if(NOT EXISTS "${tinyasr_SOURCE_DIR}/.ready")
         file(MAKE_DIRECTORY "${tinyasr_SOURCE_DIR}")

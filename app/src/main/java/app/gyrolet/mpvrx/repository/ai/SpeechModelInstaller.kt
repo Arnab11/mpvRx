@@ -45,7 +45,7 @@ internal suspend fun installSpeechModel(
       if (target.isFile) continue
       val temp = File.createTempFile("tiny", ".part", target.parentFile)
       try {
-        val url = "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/${target.name}"
+        val url = "https://raw.githubusercontent.com/dkaraush/tinyasr/1aeee83863b9fd795a8b994965d379735dfdab67/models/${target.name}"
 
         fun fetch(address: String) =
           URL(address)
